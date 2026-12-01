@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>逆引きプロンプト</title>
+<style>
+:root{
+  --bg:#f6f5f2; --card:#ffffff; --text:#1d1d1f; --muted:#6b6b70; --line:#e2e0da;
+  --accent:#3b5bdb; --accent-soft:#e7ecff; --ok:#2f9e44;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#16171a; --card:#1f2024; --text:#ececef; --muted:#9a9aa2; --line:#33343a;
+    --accent:#7c94ff; --accent-soft:#262c45; --ok:#51cf66; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.6}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.6rem;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 20px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+h2{font-size:1.05rem;margin:0 0 12px;display:flex;gap:8px;align-items:center}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;
+  background:var(--accent);color:#fff;font-size:.8rem}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:20px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop img{max-width:100%;max-height:320px;border-radius:8px;display:block;margin:0 auto}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+.group{margin-bottom:14px}
+.group h3{font-size:.9rem;margin:0 0 6px;color:var(--muted);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;
+  padding:5px 12px;font-size:.9rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=text],textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;
+  background:var(--bg);color:var(--text);font:inherit;font-size:.9rem}
+textarea{min-height:140px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace}
+.range{display:flex;align-items:center;gap:10px;font-size:.9rem}
+.range input{flex:1}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer}
+.btn.sub{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.done{color:var(--ok);font-size:.85rem}
+.out{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
+.out h3{margin:0 0 6px;font-size:.95rem;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.out pre{white-space:pre-wrap;word-break:break-word;margin:0;font-size:.88rem;
+  font-family:ui-monospace,Menlo,Consolas,monospace}
+.settings{font-size:.85rem;color:var(--muted);margin-top:6px}
+footer{color:var(--muted);font-size:.8rem;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <h1>逆引きプロンプト</h1>
+  <p class="lead">写真やイラストから、Midjourney・Higgsfield・ChatGPT 用のプロンプトを作るための指示文を作ります。画像はどこにも送信されません。</p>
+
+  <section>
+    <h2><span class="num">1</span>画像を選ぶ</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/*" hidden>
+      <span id="dropText">ここに画像をドロップ、またはクリックして選択</span>
+      <img id="preview" alt="" hidden>
+    </label>
+    <p class="note">プレビュー用です。実際の解析は、このあとChatGPTやClaudeに画像を貼って行います。</p>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span>出力先と味付けを選ぶ</h2>
+    <div class="group"><h3>出力先</h3><div class="chips" id="targets"></div></div>
+    <div id="flavors"></div>
+    <div class="group">
+      <h3>自由入力（英語推奨。カンマ区切りで複数可）</h3>
+      <input type="text" id="free" placeholder="例: cherry blossoms, soft film grain">
+    </div>
+    <div class="group">
+      <h3>元画像との距離</h3>
+      <div class="range"><span>忠実</span><input type="range" id="freedom" min="0" max="2" step="1" value="0"><span>大胆にアレンジ</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span>指示文をコピーしてAIに貼る</h2>
+    <p class="note" id="targetNote" style="margin:0 0 8px"></p>
+    <textarea id="instruction" readonly></textarea>
+    <div class="row">
+      <button class="btn" id="copyInstruction">指示文をコピー</button>
+      <span class="done" id="copiedInstruction" hidden>コピーしました</span>
+    </div>
+    <p class="note">ChatGPT または Claude を開き、画像を添付してこの指示文を貼り付けて送信してください。</p>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span>回答を貼り戻して仕上げる（任意）</h2>
+    <textarea id="answer" placeholder="AIの回答をここに貼り付け"></textarea>
+    <div class="row">
+      <label><input type="checkbox" id="applyAgain"> 味付けをここでも付け足す（指示文に入れ忘れたとき用）</label>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <footer>設定はこのブラウザ内にだけ保存されます。</footer>
+</main>
+
+<script>
+const TARGETS = [
+  {id:"mj", label:"Midjourney"},
+  {id:"hf", label:"Higgsfield"},
+  {id:"gpt", label:"ChatGPT"}
+];
+
+// 味付け: label=画面表示, en=プロンプトに足す英語
+const FLAVORS = [
+  {id:"style", title:"画風", multi:false, items:[
+    {label:"映画風", en:"cinematic film still, anamorphic look"},
+    {label:"アニメ調", en:"anime style, clean cel shading", mj:"--niji"},
+    {label:"水彩", en:"delicate watercolor painting, paper texture"},
+    {label:"油絵", en:"oil painting, visible brush strokes"},
+    {label:"3DCG", en:"stylized 3D render, soft global illumination"},
+    {label:"フィルム写真", en:"35mm film photo, natural grain"}
+  ]},
+  {id:"time", title:"時間・天気", multi:false, items:[
+    {label:"ゴールデンアワー", en:"golden hour sunlight"},
+    {label:"夜のネオン", en:"night, neon lights reflecting on wet streets"},
+    {label:"霧", en:"soft morning fog"},
+    {label:"雪", en:"gently falling snow"}
+  ]},
+  {id:"mood", title:"雰囲気", multi:true, items:[
+    {label:"幻想的", en:"dreamy, ethereal atmosphere"},
+    {label:"ノスタルジック", en:"nostalgic, warm faded colors"},
+    {label:"ダーク", en:"dark, moody, high contrast"},
+    {label:"ポップ", en:"vibrant, playful pop colors"}
+  ]},
+  {id:"camera", title:"カメラ", multi:false, items:[
+    {label:"広角", en:"wide-angle shot"},
+    {label:"望遠", en:"telephoto lens, compressed background"},
+    {label:"ドローン視点", en:"aerial drone view"},
+    {label:"マクロ", en:"macro close-up, shallow depth of field"}
+  ]},
+  {id:"ar", title:"縦横比", multi:false, items:[
+    {label:"1:1", ar:"1:1"}, {label:"16:9", ar:"16:9"}, {label:"9:16", ar:"9:16"}, {label:"2:3", ar:"2:3"}, {label:"3:2", ar:"3:2"}
+  ]}
+];
+
+const FREEDOM_TEXT = [
+  "Stay faithful to the original image. Keep its subject, composition and colors; only blend the extra elements in where they fit naturally.",
+  "Keep the original subject and overall composition, but let the extra elements visibly change the look and atmosphere.",
+  "Use the original image as loose inspiration. You may freely reinterpret the scene so the extra elements take the lead."
+];
+
+const STORE_KEY = "reverse-prompt-settings-v1";
+let state = {targets:["mj","hf","gpt"], flavors:{}, free:"", freedom:0};
+try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s) state = Object.assign(state, s); } catch(e) {}
+function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e) {} }
+
+const $ = id => document.getElementById(id);
+
+function chip(label, pressed, onClick){
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = label;
+  b.setAttribute("aria-pressed", pressed ? "true" : "false");
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function renderControls(){
+  const t = $("targets"); t.innerHTML = "";
+  TARGETS.forEach(x => t.appendChild(chip(x.label, state.targets.includes(x.id), () => {
+    if (state.targets.includes(x.id)) {
+      if (state.targets.length > 1) state.targets = state.targets.filter(v => v !== x.id);
+    } else state.targets = TARGETS.map(v => v.id).filter(v => v === x.id || state.targets.includes(v));
+    update();
+  })));
+
+  const f = $("flavors"); f.innerHTML = "";
+  FLAVORS.forEach(g => {
+    const wrap = document.createElement("div"); wrap.className = "group";
+    wrap.innerHTML = `<h3>${g.title}${g.multi ? "（複数可）" : ""}</h3>`;
+    const chips = document.createElement("div"); chips.className = "chips";
+    const sel = state.flavors[g.id] || [];
+    g.items.forEach((it, i) => chips.appendChild(chip(it.label, sel.includes(i), () => {
+      let cur = state.flavors[g.id] || [];
+      if (cur.includes(i)) cur = cur.filter(v => v !== i);
+      else cur = g.multi ? [...cur, i] : [i];
+      state.flavors[g.id] = cur; update();
+    })));
+    wrap.appendChild(chips); f.appendChild(wrap);
+  });
+  $("free").value = state.free;
+  $("freedom").value = state.freedom;
+}
+
+function selectedFlavor(){
+  const phrases = []; let ar = null; const mjParams = [];
+  FLAVORS.forEach(g => (state.flavors[g.id] || []).forEach(i => {
+    const it = g.items[i]; if (!it) return;
+    if (it.en) phrases.push(it.en);
+    if (it.ar) ar = it.ar;
+    if (it.mj) mjParams.push(it.mj);
+  }));
+  state.free.split(",").map(s => s.trim()).filter(Boolean).forEach(s => phrases.push(s));
+  return {phrases, ar, mjParams};
+}
+
+const TARGET_RULES = {
+  mj: `### Midjourney
+One paragraph in English: short descriptive phrases separated by commas (subject first, then details, environment, art style, composition/camera, lighting, color/mood). After the text, add one space and the parameters on the same line. Use only these parameters when they help: --ar W:H (aspect ratio), --s 0-1000 (stylize), --raw (more literal look), --niji (only for anime/illustration styles), --no X (things to leave out). Never put prompt text after the parameters.`,
+  hf: `### Higgsfield
+One descriptive paragraph in full English sentences, in this order: subject, details (appearance, clothing, expression, materials), environment, style. Mention camera and lens (for example "shot on a medium format camera, 85mm lens") and lighting concretely. Describe what should be there rather than what should not. Do not write the aspect ratio in the prompt; instead add a final line "Recommended settings: aspect ratio W:H".`,
+  gpt: `### ChatGPT
+An English prompt for ChatGPT image generation with labeled sections on separate lines: "Scene:", "Subject:", "Details:", "Constraints:". Say "photorealistic photograph" explicitly if the image is a photo, unless the extra elements below ask for a different art style. Put the aspect ratio in Constraints (for example "vertical 2:3"). If the image contains text, quote it exactly and describe its position and typography; otherwise say "no text in the image".`
+};
+
+function buildInstruction(){
+  const {phrases, ar, mjParams} = selectedFlavor();
+  const lines = [];
+  lines.push("You are an expert prompt engineer for image generation AIs.");
+  lines.push("Analyze the attached image and write prompts that would recreate it.");
+  lines.push("");
+  lines.push("Step 1. Analysis (write this part in Japanese, as a short bullet list):");
+  lines.push("- 被写体 / 細部 / 環境・背景 / 画風・媒体 / 構図・カメラ / 光 / 色・雰囲気 / 縦横比（推定） / 画像内の文字");
+  lines.push("");
+  lines.push("Step 2. Prompts (in English). Output each prompt under its exact heading below, inside a code block, with nothing else under the heading.");
+  lines.push("");
+  state.targets.forEach(id => { lines.push(TARGET_RULES[id]); lines.push(""); });
+  if (phrases.length || ar || mjParams.length) {
+    lines.push("Extra elements to add to every prompt (blend them in naturally):");
+    phrases.forEach(p => lines.push("- " + p));
+    if (ar) lines.push("- Aspect ratio: " + ar + " (use this instead of the estimated ratio)");
+    if (mjParams.length && state.targets.includes("mj")) lines.push("- For Midjourney only, also add: " + mjParams.join(" "));
+    lines.push(FREEDOM_TEXT[state.freedom]);
+    lines.push("");
+  }
+  lines.push("Each prompt must work on its own as text-to-image input: never mention the attached image, a reference image or \"the original\".");
+  lines.push("Do not add any explanation after the prompts.");
+  return lines.join("\n");
+}
+
+// --- 貼り戻し: 回答から見出しごとにプロンプトを取り出す ---
+function extractPrompts(text){
+  const found = {};
+  const names = {mj:"Midjourney", hf:"Higgsfield", gpt:"ChatGPT"};
+  const heads = [];
+  for (const id in names) {
+    // 「### Midjourney」でも、チャット画面からコピーして # が消えた「Midjourney」だけの行でも拾う
+    const re = new RegExp("^[ \\t]*(?:#{1,6}[ \\t]*)?\\**[ \\t]*" + names[id] + "[ \\t]*\\**[ \\t]*[:：]?[ \\t]*$", "im");
+    const m = re.exec(text);
+    if (m) heads.push({id, start:m.index, end:m.index + m[0].length});
+  }
+  heads.sort((a,b) => a.start - b.start);
+  heads.forEach((h, i) => {
+    let body = text.slice(h.end, i + 1 < heads.length ? heads[i+1].start : text.length);
+    const code = body.match(/```[^\n]*\n([\s\S]*?)```/);
+    body = code ? code[1] : body;
+    body = body.trim();
+    if (body) found[h.id] = body;
+  });
+  return found;
+}
+
+function addFlavorTo(id, prompt){
+  const {phrases, ar, mjParams} = selectedFlavor();
+  if (id === "mj") {
+    const idx = prompt.search(/\s--[a-z]/i);
+    let text = idx >= 0 ? prompt.slice(0, idx) : prompt;
+    let params = idx >= 0 ? prompt.slice(idx).trim() : "";
+    if (phrases.length) text = text.replace(/[\s,.]+$/, "") + ", " + phrases.join(", ");
+    if (ar) params = params.replace(/--(ar|aspect)\s+\S+/gi, "").trim() + " --ar " + ar;
+    mjParams.forEach(p => { if (!params.includes(p.split(" ")[0])) params += " " + p; });
+    return (text.trim() + " " + params.replace(/\s+/g, " ").trim()).trim();
+  }
+  if (id === "hf") {
+    let out = prompt;
+    if (phrases.length) {
+      const lines = out.split("\n");
+      const k = lines.findIndex(l => /^recommended settings/i.test(l.trim()));
+      const add = "Additional elements: " + phrases.join(", ") + ".";
+      if (k >= 0) lines.splice(k, 0, add); else lines.push(add);
+      out = lines.join("\n");
+    }
+    if (ar) {
+      if (/recommended settings:.*aspect ratio\s*\S+/i.test(out)) out = out.replace(/(aspect ratio\s*)\S+/i, "$1" + ar);
+      else out += "\nRecommended settings: aspect ratio " + ar;
+    }
+    return out;
+  }
+  let out = prompt;
+  if (phrases.length) {
+    if (/^details:/im.test(out)) out = out.replace(/^(details:.*)$/im, (m) => m.replace(/[\s.]*$/, "") + "; " + phrases.join(", ") + ".");
+    else out += "\nDetails: " + phrases.join(", ") + ".";
+  }
+  if (ar) {
+    const ratioRe = /\b(?:(?:vertical|horizontal|square|portrait|landscape)\s+)?(?:aspect ratio\s+)?\d+:\d+/i;
+    if (/^constraints:/im.test(out)) out = out.replace(/^(constraints:.*)$/im, (m) => ratioRe.test(m) ? m.replace(ratioRe, "aspect ratio " + ar) : m.replace(/[\s.;,]*$/, "") + "; aspect ratio " + ar + ".");
+    else out += "\nConstraints: aspect ratio " + ar + ".";
+  }
+  return out;
+}
+
+function renderResults(){
+  const box = $("results"); box.innerHTML = "";
+  const text = $("answer").value;
+  if (!text.trim()) return;
+  const found = extractPrompts(text);
+  const ids = Object.keys(found);
+  if (!ids.length) {
+    box.innerHTML = '<p class="note">プロンプトの見出し（### Midjourney など）が見つかりませんでした。AIの回答をそのまま全部貼ってください。</p>';
+    return;
+  }
+  ids.forEach(id => {
+    const final = $("applyAgain").checked ? addFlavorTo(id, found[id]) : found[id];
+    const div = document.createElement("div"); div.className = "out";
+    const name = TARGETS.find(t => t.id === id).label;
+    div.innerHTML = `<h3><span>${name}</span><button class="btn sub" type="button">コピー</button></h3><pre></pre>`;
+    div.querySelector("pre").textContent = final;
+    div.querySelector("button").addEventListener("click", e => copy(final, e.target));
+    box.appendChild(div);
+  });
+}
+
+async function copy(text, btn){
+  try { await navigator.clipboard.writeText(text); }
+  catch(e) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  const old = btn.textContent; btn.textContent = "コピーしました"; setTimeout(() => btn.textContent = old, 1500);
+}
+
+function update(){
+  save(); renderControls(); $("instruction").value = buildInstruction(); renderResults();
+  const on = TARGETS.filter(t => state.targets.includes(t.id)).map(t => t.label);
+  const off = TARGETS.filter(t => !state.targets.includes(t.id)).map(t => t.label);
+  $("targetNote").textContent = "この指示文の出力先: " + on.join("、") + (off.length ? "（" + off.join("、") + " はオフ。手順2の出力先で切り替え）" : "");
+}
+
+// 画像プレビュー
+function showImage(file){
+  if (!file || !file.type.startsWith("image/")) return;
+  const url = URL.createObjectURL(file);
+  $("preview").src = url; $("preview").hidden = false; $("dropText").hidden = true;
+}
+$("file").addEventListener("change", e => showImage(e.target.files[0]));
+const drop = $("drop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => showImage(e.dataTransfer.files[0]));
+
+$("free").addEventListener("input", e => { state.free = e.target.value; save(); $("instruction").value = buildInstruction(); renderResults(); });
+$("freedom").addEventListener("input", e => { state.freedom = +e.target.value; save(); $("instruction").value = buildInstruction(); });
+$("copyInstruction").addEventListener("click", e => copy($("instruction").value, e.target));
+$("answer").addEventListener("input", renderResults);
+$("applyAgain").addEventListener("change", renderResults);
+
+update();
+</script>
+</body>
+</html>
