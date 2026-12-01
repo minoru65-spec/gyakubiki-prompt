@@ -33,7 +33,7 @@ h2{font-size:1.05rem;margin:0 0 12px;display:flex;gap:8px;align-items:center}
 .chip{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;
   padding:5px 12px;font-size:.9rem;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
-input[type=text],input[type=password],textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;
+input[type=text],textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;
   background:var(--bg);color:var(--text);font:inherit;font-size:.9rem}
 textarea{min-height:140px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace}
 .range{display:flex;align-items:center;gap:10px;font-size:.9rem}
@@ -48,46 +48,12 @@ textarea{min-height:140px;resize:vertical;font-family:ui-monospace,Menlo,Consola
   font-family:ui-monospace,Menlo,Consolas,monospace}
 .settings{font-size:.85rem;color:var(--muted);margin-top:6px}
 footer{color:var(--muted);font-size:.8rem;text-align:center}
-body[data-mode="api"] .only-free, body[data-mode="free"] .only-api{display:none}
-select{border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--bg);color:var(--text);font:inherit;font-size:.9rem;width:100%}
-.field{margin-bottom:12px}
-.field label{display:block;font-size:.9rem;color:var(--muted);font-weight:600;margin-bottom:4px}
-.err{color:#e03131;font-size:.9rem;margin-top:10px;white-space:pre-wrap}
-.status{color:var(--muted);font-size:.9rem}
-.analysis{font-size:.9rem;margin:12px 0 0;padding-left:1.2em}
-.btn:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
 <main>
   <h1>逆引きプロンプト</h1>
-  <p class="lead">写真やイラストから、Midjourney・Higgsfield・ChatGPT 用のプロンプトを作ります。</p>
-
-  <section>
-    <h2>使い方を選ぶ</h2>
-    <div class="chips" id="modes"></div>
-    <p class="note only-api">画像を選んでボタンを押すだけで、Claudeがこのページ内でプロンプトを作ります。AnthropicのAPIキー（有料）が必要です。</p>
-    <p class="note only-free">無料です。作った指示文を、画像と一緒にChatGPTやClaudeに自分で貼って使います。画像はどこにも送信されません。</p>
-    <div class="only-api" style="margin-top:14px">
-      <div class="field">
-        <label for="apiKey">APIキー</label>
-        <input type="password" id="apiKey" autocomplete="off" placeholder="sk-ant-...">
-      </div>
-      <div class="row" style="margin-top:0;margin-bottom:12px">
-        <label><input type="checkbox" id="rememberKey"> このブラウザに保存する</label>
-        <button class="btn sub" type="button" id="forgetKey">保存したキーを消す</button>
-      </div>
-      <div class="field">
-        <label for="model">モデル</label>
-        <select id="model">
-          <option value="claude-sonnet-5-5">Sonnet 5.5（おすすめ。品質と料金のバランス）</option>
-          <option value="claude-haiku-5-5">Haiku 5.5（いちばん安い）</option>
-          <option value="claude-opus-5-5">Opus 5.5（いちばん丁寧）</option>
-        </select>
-      </div>
-      <p class="note">キーはAnthropicのサーバーにだけ送られます。共用のパソコンでは「保存する」をオフにしてください。</p>
-    </div>
-  </section>
+  <p class="lead">写真やイラストから、Midjourney・Higgsfield・ChatGPT 用のプロンプトを作るための指示文を作ります。画像はどこにも送信されません。</p>
 
   <section>
     <h2><span class="num">1</span>画像を選ぶ</h2>
@@ -96,8 +62,7 @@ select{border:1px solid var(--line);border-radius:8px;padding:9px;background:var
       <span id="dropText">ここに画像をドロップ、またはクリックして選択</span>
       <img id="preview" alt="" hidden>
     </label>
-    <p class="note only-free">プレビュー用です。実際の解析は、このあとChatGPTやClaudeに画像を貼って行います。</p>
-    <p class="note only-api">大きな画像は送る前に自動で縮小します（長辺1568px）。</p>
+    <p class="note">プレビュー用です。実際の解析は、このあとChatGPTやClaudeに画像を貼って行います。</p>
   </section>
 
   <section>
@@ -114,18 +79,7 @@ select{border:1px solid var(--line);border-radius:8px;padding:9px;background:var
     </div>
   </section>
 
-  <section class="only-api">
-    <h2><span class="num">3</span>プロンプトを作る</h2>
-    <div class="row" style="margin-top:0">
-      <button class="btn" type="button" id="generate">プロンプトを作る</button>
-      <span class="status" id="genStatus"></span>
-    </div>
-    <div class="err" id="genError" hidden></div>
-    <ul class="analysis" id="analysis" hidden></ul>
-    <div id="apiResults"></div>
-  </section>
-
-  <section class="only-free">
+  <section>
     <h2><span class="num">3</span>指示文をコピーしてAIに貼る</h2>
     <p class="note" id="targetNote" style="margin:0 0 8px"></p>
     <textarea id="instruction" readonly></textarea>
@@ -136,7 +90,7 @@ select{border:1px solid var(--line);border-radius:8px;padding:9px;background:var
     <p class="note">ChatGPT または Claude を開き、画像を添付してこの指示文を貼り付けて送信してください。</p>
   </section>
 
-  <section class="only-free">
+  <section>
     <h2><span class="num">4</span>回答を貼り戻して仕上げる（任意）</h2>
     <textarea id="answer" placeholder="AIの回答をここに貼り付け"></textarea>
     <div class="row">
@@ -145,7 +99,7 @@ select{border:1px solid var(--line);border-radius:8px;padding:9px;background:var
     <div id="results"></div>
   </section>
 
-  <footer>設定はこのブラウザ内にだけ保存されます。<a href="https://github.com/minoru65-spec/gyakubiki-prompt" style="color:inherit">GitHub</a></footer>
+  <footer>設定はこのブラウザ内にだけ保存されます。</footer>
 </main>
 
 <script>
@@ -195,11 +149,9 @@ const FREEDOM_TEXT = [
 ];
 
 const STORE_KEY = "reverse-prompt-settings-v1";
-let state = {mode:"api", model:"claude-sonnet-5-5", targets:["mj","hf","gpt"], flavors:{}, free:"", freedom:0};
+let state = {targets:["mj","hf","gpt"], flavors:{}, free:"", freedom:0};
 try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s) state = Object.assign(state, s); } catch(e) {}
 function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e) {} }
-const KEY_STORE = "reverse-prompt-api-key";
-let currentImage = null; // File
 
 const $ = id => document.getElementById(id);
 
@@ -212,11 +164,6 @@ function chip(label, pressed, onClick){
 }
 
 function renderControls(){
-  document.body.dataset.mode = state.mode;
-  const m = $("modes"); m.innerHTML = "";
-  [["api","一発生成（APIキー）"],["free","無料（指示文をコピー）"]].forEach(([id,label]) =>
-    m.appendChild(chip(label, state.mode === id, () => { state.mode = id; update(); })));
-  $("model").value = state.model;
   const t = $("targets"); t.innerHTML = "";
   TARGETS.forEach(x => t.appendChild(chip(x.label, state.targets.includes(x.id), () => {
     if (state.targets.includes(x.id)) {
@@ -264,7 +211,7 @@ One descriptive paragraph in full English sentences, in this order: subject, det
 An English prompt for ChatGPT image generation with labeled sections on separate lines: "Scene:", "Subject:", "Details:", "Constraints:". Say "photorealistic photograph" explicitly if the image is a photo, unless the extra elements below ask for a different art style. Put the aspect ratio in Constraints (for example "vertical 2:3"). If the image contains text, quote it exactly and describe its position and typography; otherwise say "no text in the image".`
 };
 
-function buildInstruction(forApi){
+function buildInstruction(){
   const {phrases, ar, mjParams} = selectedFlavor();
   const lines = [];
   lines.push("You are an expert prompt engineer for image generation AIs.");
@@ -273,8 +220,7 @@ function buildInstruction(forApi){
   lines.push("Step 1. Analysis (write this part in Japanese, as a short bullet list):");
   lines.push("- 被写体 / 細部 / 環境・背景 / 画風・媒体 / 構図・カメラ / 光 / 色・雰囲気 / 縦横比（推定） / 画像内の文字");
   lines.push("");
-  if (forApi) lines.push("Step 2. Prompts (in English), one for each target below. Return the analysis and the prompts in the JSON fields provided; for a target not listed below, return an empty string.");
-  else lines.push("Step 2. Prompts (in English). Output each prompt under its exact heading below, inside a code block, with nothing else under the heading.");
+  lines.push("Step 2. Prompts (in English). Output each prompt under its exact heading below, inside a code block, with nothing else under the heading.");
   lines.push("");
   state.targets.forEach(id => { lines.push(TARGET_RULES[id]); lines.push(""); });
   if (phrases.length || ar || mjParams.length) {
@@ -286,7 +232,7 @@ function buildInstruction(forApi){
     lines.push("");
   }
   lines.push("Each prompt must work on its own as text-to-image input: never mention the attached image, a reference image or \"the original\".");
-  if (!forApi) lines.push("Do not add any explanation after the prompts.");
+  lines.push("Do not add any explanation after the prompts.");
   return lines.join("\n");
 }
 
@@ -388,7 +334,6 @@ function update(){
 // 画像プレビュー
 function showImage(file){
   if (!file || !file.type.startsWith("image/")) return;
-  currentImage = file;
   const url = URL.createObjectURL(file);
   $("preview").src = url; $("preview").hidden = false; $("dropText").hidden = true;
 }
@@ -403,125 +348,6 @@ $("freedom").addEventListener("input", e => { state.freedom = +e.target.value; s
 $("copyInstruction").addEventListener("click", e => copy($("instruction").value, e.target));
 $("answer").addEventListener("input", renderResults);
 $("applyAgain").addEventListener("change", renderResults);
-
-// --- 一発生成（Claude API をブラウザから直接呼ぶ） ---
-const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.10.0/+esm";
-const ANALYSIS_KEYS = [
-  ["subject","被写体"],["details","細部"],["environment","環境・背景"],["style","画風・媒体"],
-  ["composition","構図・カメラ"],["lighting","光"],["color_mood","色・雰囲気"],["aspect_ratio","縦横比（推定）"],["text_in_image","画像内の文字"]
-];
-const RESULT_SCHEMA = {
-  type:"object", additionalProperties:false,
-  required:["analysis","midjourney","higgsfield","chatgpt"],
-  properties:{
-    analysis:{type:"object", additionalProperties:false, required:ANALYSIS_KEYS.map(k => k[0]),
-      properties:Object.fromEntries(ANALYSIS_KEYS.map(k => [k[0], {type:"string"}]))},
-    midjourney:{type:"string"}, higgsfield:{type:"string"}, chatgpt:{type:"string"}
-  }
-};
-
-// 長辺1568pxに縮小してJPEGのbase64にする
-function imageToBase64(file){
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const max = 1568, scale = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-      const ctx = c.getContext("2d");
-      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL("image/jpeg", 0.9).split(",")[1]);
-    };
-    img.onerror = () => reject(new Error("画像を読み込めませんでした。"));
-    img.src = URL.createObjectURL(file);
-  });
-}
-
-function showError(msg){ $("genError").textContent = msg; $("genError").hidden = false; }
-
-function renderApiResult(data){
-  const ul = $("analysis"); ul.innerHTML = "";
-  ANALYSIS_KEYS.forEach(([k, label]) => {
-    if (!data.analysis || !data.analysis[k]) return;
-    const li = document.createElement("li");
-    li.textContent = label + "：" + data.analysis[k];
-    ul.appendChild(li);
-  });
-  ul.hidden = !ul.children.length;
-  const box = $("apiResults"); box.innerHTML = "";
-  [["mj","midjourney"],["hf","higgsfield"],["gpt","chatgpt"]].forEach(([id, field]) => {
-    if (!state.targets.includes(id) || !data[field]) return;
-    const text = data[field].trim();
-    const div = document.createElement("div"); div.className = "out";
-    div.innerHTML = `<h3><span>${TARGETS.find(t => t.id === id).label}</span><button class="btn sub" type="button">コピー</button></h3><pre></pre>`;
-    div.querySelector("pre").textContent = text;
-    div.querySelector("button").addEventListener("click", e => copy(text, e.target));
-    box.appendChild(div);
-  });
-}
-
-async function generate(){
-  $("genError").hidden = true;
-  const apiKey = $("apiKey").value.trim();
-  if (!apiKey) return showError("APIキーを入力してください。");
-  if (!currentImage) return showError("先に手順1で画像を選んでください。");
-  const btn = $("generate"); btn.disabled = true;
-  $("genStatus").textContent = "解析中です（10〜60秒ほど）…";
-  try {
-    const { default: Anthropic } = await import(SDK_URL);
-    const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-    const data64 = await imageToBase64(currentImage);
-    const model = state.model;
-    const params = {
-      model,
-      max_tokens: 16000,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: RESULT_SCHEMA } },
-      messages: [{ role: "user", content: [
-        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: data64 } },
-        { type: "text", text: buildInstruction(true) }
-      ]}]
-    };
-    let res;
-    if (model === "claude-haiku-5-5") {
-      res = await client.messages.create(params);
-    } else {
-      // 安全判定で断られたときに、サーバー側で別モデルに自動で切り替える
-      res = await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
-    }
-    if (res.stop_reason === "refusal") throw new Error("この画像は解析を断られました。別の画像で試してください。");
-    if (res.stop_reason === "max_tokens") throw new Error("回答が途中で切れました。もう一度試してください。");
-    const textBlock = res.content.find(b => b.type === "text");
-    if (!textBlock) throw new Error("回答を受け取れませんでした。もう一度試してください。");
-    renderApiResult(JSON.parse(textBlock.text));
-    $("genStatus").textContent = "完了しました。";
-  } catch (e) {
-    $("genStatus").textContent = "";
-    const s = e && e.status;
-    if (s === 401) showError("APIキーが正しくないようです。コピーし直してください。");
-    else if (s === 402 || (e && /credit|billing/i.test(e.message || ""))) showError("APIのクレジット残高が足りないようです。Claude Consoleで残高を確認してください。");
-    else if (s === 429) showError("混み合っています。少し待ってからもう一度押してください。");
-    else if (s >= 500) showError("Anthropic側で一時的なエラーが起きました。少し待ってからもう一度押してください。");
-    else if (e instanceof TypeError || /Failed to fetch|import/i.test(e.message || "")) showError("通信できませんでした。インターネット接続を確認してください。");
-    else showError(e.message || String(e));
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-try { const k = localStorage.getItem(KEY_STORE); if (k) { $("apiKey").value = k; $("rememberKey").checked = true; } } catch(e) {}
-function persistKey(){
-  try {
-    if ($("rememberKey").checked && $("apiKey").value.trim()) localStorage.setItem(KEY_STORE, $("apiKey").value.trim());
-    else localStorage.removeItem(KEY_STORE);
-  } catch(e) {}
-}
-$("apiKey").addEventListener("change", persistKey);
-$("rememberKey").addEventListener("change", persistKey);
-$("forgetKey").addEventListener("click", () => { $("rememberKey").checked = false; $("apiKey").value = ""; persistKey(); });
-$("model").addEventListener("change", e => { state.model = e.target.value; save(); });
-$("generate").addEventListener("click", generate);
 
 update();
 </script>
